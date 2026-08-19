@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>TSP using Branch and Bound</title>
+
+<style>
+
+body{
+    font-family:Arial,sans-serif;
+    background:#eef2f7;
+    margin:0;
+    padding:20px;
+}
+
+.container{
+    max-width:1050px;
+    margin:auto;
+    background:white;
+    padding:25px;
+    border-radius:12px;
+    box-shadow:0 0 12px rgba(0,0,0,.2);
+}
+
+h1{
+    text-align:center;
+    color:#0d6efd;
+    margin-bottom:5px;
+}
+
+h2{
+    color:#333;
+    margin-top:25px;
+}
+
+.description{
+    text-align:center;
+    color:#555;
+    margin-bottom:20px;
+}
+
+.info{
+    background:#cff4fc;
+    color:#055160;
+    padding:14px;
+    border-radius:7px;
+    margin-top:15px;
+    line-height:1.6;
+}
+
+.input-section{
+    margin-top:25px;
+}
+
+input{
+    padding:9px;
+    border:1px solid #ccc;
+    border-radius:5px;
+}
+
+#cityCount{
+    width:100px;
+}
+
+button{
+    padding:10px 18px;
+    margin:6px;
+    border:none;
+    border-radius:5px;
+    background:#0d6efd;
+    color:white;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+button:hover{
+    background:#084298;
+}
+
+.reset{
+    background:#6c757d;
+}
+
+.reset:hover{
+    background:#495057;
+}
+
+.matrix-container{
+    overflow-x:auto;
+    margin-top:15px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+}
+
+th,td{
+    border:1px solid #ddd;
+    padding:10px;
+    text-align:center;
+}
+
+th{
+    background:#0d6efd;
+    color:white;
+}
+
+td{
+    background:#f8f9fa;
+}
+
+.matrix-input{
+    width:70px;
+    padding:7px;
+    text-align:center;
+}
+
+.result{
+    background:#e8f5e9;
+    border-left:5px solid #198754;
+    padding:18px;
+    margin-top:25px;
+    border-radius:7px;
+}
+
+.result h3{
+    color:#198754;
+}
+
+.path{
+    font-size:20px;
+    font-weight:bold;
+    color:#0d6efd;
+    background:white;
+    padding:12px;
+    border-radius:6px;
+    margin-top:10px;
+}
+
+.stats{
+    display:flex;
+    gap:15px;
+    flex-wrap:wrap;
+    margin-top:20px;
+}
+
+.stat-box{
+    flex:1;
+    min-width:180px;
+    background:#f8f9fa;
+    border:1px solid #ddd;
+    border-radius:8px;
+    padding:15px;
+    text-align:center;
+}
+
+.stat-box h3{
+    color:#0d6efd;
+    margin:5px;
+}
+
+.error{
+    background:#f8d7da;
+    color:#842029;
+    padding:12px;
+    border-radius:6px;
+    margin-top:15px;
+}
+
+.step{
+    background:#f8f9fa;
+    border-left:4px solid #0d6efd;
+    padding:10px;
+    margin:7px 0;
+    border-radius:5px;
+}
+
+.highlight{
+    font-weight:bold;
+    color:#198754;
+}
+
+</style>
+
+</head>
+
+
+<body>
+
+
+<div class="container">
+
+<h1>Travelling Salesman Problem</h1>
+
+<p class="description">
+    Branch and Bound approach to find the minimum-cost Hamiltonian cycle
+</p>
+
+
+<div class="info">
+
+<b>Problem:</b>
+
+Find the shortest possible tour that visits every city exactly once
+and returns to the starting city.
+
+<br><br>
+
+<b>Input:</b>
+
+Enter the number of cities and the travel-cost matrix.
+
+<br><br>
+
+<b>Example:</b>
+
+For 4 cities, you can use the following matrix:
+
+<br>
+
+0 &nbsp; 10 &nbsp; 15 &nbsp; 20
+
+<br>
+
+10 &nbsp; 0 &nbsp; 35 &nbsp; 25
+
+<br>
+
+15 &nbsp; 35 &nbsp; 0 &nbsp; 30
+
+<br>
+
+20 &nbsp; 25 &nbsp; 30 &nbsp; 0
+
+</div>
+
+
+<!-- CITY INPUT -->
+
+<div class="input-section">
+
+<h2>Step 1: Enter Number of Cities</h2>
+
+<label>
+    <b>Number of Cities:</b>
+</label>
+
+<input
+    type="number"
+    id="cityCount"
+    min="2"
+    max="10"
+    placeholder="4"
+>
+
+<button onclick="createMatrix()">
+    Create Cost Matrix
+</button>
+
+<button
+    class="reset"
+    onclick="resetPage()">
+    Reset
+</button>
+
+</div>
+
+
+<div id="error"></div>
+
+<div id="matrixArea"></div>
+
+<div id="output"></div>
+
+
+</div>
+
+
+<script>
+
+
+/* ==========================================
+   GLOBAL VARIABLES
+========================================== */
+
+let bestCost = Infinity;
+
+let bestPath = [];
+
+let nodesExplored = 0;
+
+let branchesPruned = 0;
+
+let steps = [];
+
+let costMatrix = [];
+
+let n = 0;
+
+
+/* ==========================================
+   CREATE COST MATRIX INPUT
+========================================== */
+
+function createMatrix(){
+
+    n = parseInt(
+        document.getElementById("cityCount").value
+    );
+
+    document.getElementById("error").innerHTML = "";
+
+    document.getElementById("output").innerHTML = "";
+
+
+    if(isNaN(n) || n < 2 || n > 10){
+
+        document.getElementById("error").innerHTML =
+
+        "<div class='error'>" +
+
+        "Please enter between 2 and 10 cities." +
+
+        "</div>";
+
+        return;
+    }
+
+
+    let html = "";
+
+    html += `
+        <div class="input-section">
+
+        <h2>Step 2: Enter Travel Cost Matrix</h2>
+
+        <p>
+            Enter the cost of travelling from one city
+            to another.
+        </p>
+
+        <div class="matrix-container">
+
+        <table>
+
+        <tr>
+
+            <th>From / To</th>
+    `;
+
+
+    for(let i = 0; i < n; i++){
+
+        html += `
+            <th>City ${i + 1}</th>
+        `;
+
+    }
+
+
+    html += "</tr>";
+
+
+    for(let i = 0; i < n; i++){
+
+        html += `
+            <tr>
+
+            <th>City ${i + 1}</th>
+        `;
+
+
+        for(let j = 0; j < n; j++){
+
+            if(i === j){
+
+                html += `
+                    <td>
+                        <input
+                            class="matrix-input"
+                            id="c${i}_${j}"
+                            value="0"
+                            readonly
+                        >
+                    </td>
+                `;
+
+            }
+
+            else{
+
+                html += `
+                    <td>
+                        <input
+                            class="matrix-input"
+                            id="c${i}_${j}"
+                            type="number"
+                            min="0"
+                            placeholder="Cost"
+                        >
+                    </td>
+                `;
+
+            }
+
+        }
+
+        html += "</tr>";
+
+    }
+
+
+    html += `
+
+        </table>
+
+        </div>
+
+        <br>
+
+        <button onclick="solveTSP()">
+            Find Optimal Tour
+        </button>
+
+        </div>
+
+    `;
+
+
+    document.getElementById("matrixArea").innerHTML =
+        html;
+
+}
+
+
+/* ==========================================
+   READ COST MATRIX
+========================================== */
+
+function readMatrix(){
+
+    costMatrix = [];
+
+
+    for(let i = 0; i < n; i++){
+
+        costMatrix[i] = [];
+
+        for(let j = 0; j < n; j++){
+
+            let value = parseInt(
+                document.getElementById(
+                    "c" + i + "_" + j
+                ).value
+            );
+
+
+            if(isNaN(value) || value < 0){
+
+                return false;
+            }
+
+
+            costMatrix[i][j] = value;
+
+        }
+
+    }
+
+
+    return true;
+
+}
+
+
+/* ==========================================
+   CALCULATE LOWER BOUND
+========================================== */
+
+function calculateBound(
+    currentPath,
+    visited
+){
+
+    let bound = 0;
+
+
+    /*
+       Add minimum outgoing edge
+       for every unvisited city.
+    */
+
+    for(let i = 0; i < n; i++){
+
+        if(!visited[i]){
+
+            let minEdge = Infinity;
+
+
+            for(let j = 0; j < n; j++){
+
+                if(
+                    i !== j &&
+                    !visited[j]
+                ){
+
+                    minEdge =
+                        Math.min(
+                            minEdge,
+                            costMatrix[i][j]
+                        );
+
+                }
+
+            }
+
+
+            /*
+               If there are no unvisited
+               destinations, consider
+               returning to starting city.
+            */
+
+            if(minEdge === Infinity){
+
+                minEdge =
+                    costMatrix[
+                        i
+                    ][
+                        currentPath[0]
+                    ];
+
+            }
+
+
+            bound += minEdge;
+
+        }
+
+    }
+
+
+    /*
+       Also consider the current
+       city's minimum possible edge.
+    */
+
+    let last =
+        currentPath[
+            currentPath.length - 1
+        ];
+
+
+    let minLast = Infinity;
+
+
+    for(let j = 0; j < n; j++){
+
+        if(
+            !visited[j] ||
+            j === currentPath[0]
+        ){
+
+            if(
+                j !== last
+            ){
+
+                minLast =
+                    Math.min(
+                        minLast,
+                        costMatrix[last][j]
+                    );
+
+            }
+
+        }
+
+    }
+
+
+    if(minLast !== Infinity){
+
+        bound += minLast;
+
+    }
+
+
+    return bound;
+
+}
+
+
+/* ==========================================
+   BRANCH AND BOUND
+========================================== */
+
+function branchAndBound(
+    currentPath,
+    visited,
+    currentCost
+){
+
+    nodesExplored++;
+
+
+    /*
+       All cities visited
+    */
+
+    if(currentPath.length === n){
+
+        let last =
+            currentPath[
+                currentPath.length - 1
+            ];
+
+        let start =
+            currentPath[0];
+
+
+        let returnCost =
+            costMatrix[last][start];
+
+
+        let totalCost =
+            currentCost + returnCost;
+
+
+        steps.push(
+            "Complete tour: " +
+            formatPath(currentPath) +
+            " → City " +
+            (start + 1) +
+            " | Cost = " +
+            totalCost
+        );
+
+
+        /*
+           Update best solution
+        */
+
+        if(totalCost < bestCost){
+
+            bestCost = totalCost;
+
+            bestPath = [
+                ...currentPath,
+                start
+            ];
+
+        }
+
+        return;
+
+    }
+
+
+    /*
+       Calculate lower bound
+    */
+
+    let bound =
+        currentCost +
+        calculateBound(
+            currentPath,
+            visited
+        );
+
+
+    /*
+       Prune branch
+    */
+
+    if(bound >= bestCost){
+
+        branchesPruned++;
+
+        steps.push(
+            "Pruned: " +
+            formatPath(currentPath) +
+            " | Lower Bound = " +
+            bound +
+            " ≥ Best Cost = " +
+            bestCost
+        );
+
+        return;
+
+    }
+
+
+    /*
+       Try every unvisited city
+    */
+
+    let last =
+        currentPath[
+            currentPath.length - 1
+        ];
+
+
+    for(let next = 0; next < n; next++){
+
+        if(!visited[next]){
+
+            let newCost =
+                currentCost +
+                costMatrix[last][next];
+
+
+            /*
+               Quick pruning
+            */
+
+            if(newCost >= bestCost){
+
+                branchesPruned++;
+
+                steps.push(
+                    "Pruned edge: City " +
+                    (last + 1) +
+                    " → City " +
+                    (next + 1) +
+                    " | Cost = " +
+                    newCost
+                );
+
+                continue;
+
+            }
+
+
+            visited[next] = true;
+
+            currentPath.push(next);
+
+
+            branchAndBound(
+                currentPath,
+                visited,
+                newCost
+            );
+
+
+            /*
+               Backtrack
+            */
+
+            currentPath.pop();
+
+            visited[next] = false;
+
+        }
+
+    }
+
+}
+
+
+/* ==========================================
+   SOLVE TSP
+========================================== */
+
+function solveTSP(){
+
+    document.getElementById("error").innerHTML = "";
+
+    document.getElementById("output").innerHTML = "";
+
+
+    if(!readMatrix()){
+
+        document.getElementById("error").innerHTML =
+
+        "<div class='error'>" +
+
+        "Please enter a valid non-negative cost " +
+        "for every connection." +
+
+        "</div>";
+
+        return;
+
+    }
+
+
+    /*
+       Reset variables
+    */
+
+    bestCost = Infinity;
+
+    bestPath = [];
+
+    nodesExplored = 0;
+
+    branchesPruned = 0;
+
+    steps = [];
+
+
+    /*
+       Start from City 1
+    */
+
+    let visited =
+        Array(n).fill(false);
+
+    visited[0] = true;
+
+
+    branchAndBound(
+        [0],
+        visited,
+        0
+    );
+
+
+    displayResults();
+
+}
+
+
+/* ==========================================
+   FORMAT PATH
+========================================== */
+
+function formatPath(path){
+
+    return path
+        .map(city => "City " + (city + 1))
+        .join(" → ");
+
+}
+
+
+/* ==========================================
+   DISPLAY RESULTS
+========================================== */
+
+function displayResults(){
+
+    let html = "";
+
+
+    /*
+       RESULT
+    */
+
+    html += `
+
+        <div class="result">
+
+            <h2>Optimal TSP Solution</h2>
+
+            <p>
+
+                <b>Optimal Tour:</b>
+
+            </p>
+
+            <div class="path">
+
+                ${formatPath(bestPath)}
+
+            </div>
+
+
+            <p>
+
+                <b>Minimum Travel Cost:</b>
+
+                <span class="highlight">
+
+                    ${bestCost}
+
+                </span>
+
+            </p>
+
+        </div>
+
+    `;
+
+
+    /*
+       STATISTICS
+    */
+
+    html += `
+
+        <div class="stats">
+
+            <div class="stat-box">
+
+                <h3>${nodesExplored}</h3>
+
+                <p>Nodes Explored</p>
+
+            </div>
+
+
+            <div class="stat-box">
+
+                <h3>${branchesPruned}</h3>
+
+                <p>Branches Pruned</p>
+
+            </div>
+
+
+            <div class="stat-box">
+
+                <h3>${bestCost}</h3>
+
+                <p>Minimum Cost</p>
+
+            </div>
+
+
+            <div class="stat-box">
+
+                <h3>O(n!)</h3>
+
+                <p>Worst Case Time</p>
+
+            </div>
+
+        </div>
+
+    `;
+
+
+    /*
+       DISPLAY MATRIX
+    */
+
+    html += `
+
+        <div class="input-section">
+
+        <h2>Cost Matrix</h2>
+
+        <div class="matrix-container">
+
+        <table>
+
+            <tr>
+
+                <th>From / To</th>
+    `;
+
+
+    for(let i = 0; i < n; i++){
+
+        html += `
+            <th>City ${i + 1}</th>
+        `;
+
+    }
+
+
+    html += "</tr>";
+
+
+    for(let i = 0; i < n; i++){
+
+        html += `
+            <tr>
+
+                <th>City ${i + 1}</th>
+        `;
+
+
+        for(let j = 0; j < n; j++){
+
+            html += `
+                <td>
+                    ${costMatrix[i][j]}
+                </td>
+            `;
+
+        }
+
+        html += "</tr>";
+
+    }
+
+
+    html += `
+
+        </table>
+
+        </div>
+
+        </div>
+
+    `;
+
+
+    /*
+       ALGORITHM STEPS
+    */
+
+    html += `
+
+        <div class="input-section">
+
+        <h2>Branch and Bound Execution</h2>
+
+    `;
+
+
+    /*
+       Limit displayed steps
+       for large inputs.
+    */
+
+    let maxSteps =
+        Math.min(steps.length,100);
+
+
+    for(let i = 0; i < maxSteps; i++){
+
+        html += `
+
+            <div class="step">
+
+                ${steps[i]}
+
+            </div>
+
+        `;
+
+    }
+
+
+    if(steps.length > 100){
+
+        html += `
+
+            <div class="info">
+
+                ${steps.length - 100}
+                additional execution steps
+                were omitted from the display.
+
+            </div>
+
+        `;
+
+    }
+
+
+    html += "</div>";
+
+
+    /*
+       COMPLEXITY
+    */
+
+    html += `
+
+        <div class="input-section">
+
+        <h2>Algorithm Analysis</h2>
+
+        <table>
+
+            <tr>
+
+                <th>Property</th>
+
+                <th>Details</th>
+
+            </tr>
+
+
+            <tr>
+
+                <td>Technique</td>
+
+                <td>Branch and Bound</td>
+
+            </tr>
+
+
+            <tr>
+
+                <td>Worst Case Time</td>
+
+                <td>O(n!)</td>
+
+            </tr>
+
+
+            <tr>
+
+                <td>Space Complexity</td>
+
+                <td>O(n)</td>
+
+            </tr>
+
+
+            <tr>
+
+                <td>Goal</td>
+
+                <td>
+                    Minimize total travelling cost
+                </td>
+
+            </tr>
+
+
+            <tr>
+
+                <td>Starting City</td>
+
+                <td>City 1</td>
+
+            </tr>
+
+        </table>
+
+        </div>
+
+    `;
+
+
+    /*
+       EXPLANATION
+    */
+
+    html += `
+
+        <div class="input-section">
+
+        <h2>How Branch and Bound Works</h2>
+
+        <div class="info">
+
+            <b>1. Branch:</b>
+            Select an unvisited city and extend
+            the current tour.
+
+            <br><br>
+
+            <b>2. Bound:</b>
+            Calculate a lower bound on the minimum
+            possible cost of completing the tour.
+
+            <br><br>
+
+            <b>3. Compare:</b>
+            Compare the calculated bound with the
+            best tour found so far.
+
+            <br><br>
+
+            <b>4. Prune:</b>
+            If the bound is greater than or equal
+            to the current best cost, that branch
+            cannot produce a better solution and
+            is discarded.
+
+            <br><br>
+
+            <b>5. Continue:</b>
+            Explore the remaining promising branches
+            until the optimal tour is found.
+
+        </div>
+
+        </div>
+
+    `;
+
+
+    document.getElementById("output").innerHTML =
+        html;
+
+}
+
+
+/* ==========================================
+   RESET
+========================================== */
+
+function resetPage(){
+
+    document.getElementById("cityCount").value = "";
+
+    document.getElementById("matrixArea").innerHTML = "";
+
+    document.getElementById("output").innerHTML = "";
+
+    document.getElementById("error").innerHTML = "";
+
+    bestCost = Infinity;
+
+    bestPath = [];
+
+    nodesExplored = 0;
+
+    branchesPruned = 0;
+
+    steps = [];
+
+    costMatrix = [];
+
+    n = 0;
+
+}
+
+</script>
+
+</body>
+
+</html>
